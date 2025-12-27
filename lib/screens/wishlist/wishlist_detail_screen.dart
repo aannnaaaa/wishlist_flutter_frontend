@@ -4,7 +4,6 @@ import '../../models/wishlist.dart';
 import '../../models/wishlist_item.dart';
 import '../../services/wishlist_service.dart';
 
-// Экран деталей вишлиста (со списком товаров)
 class WishlistDetailScreen extends StatefulWidget {
   final int wishlistId;
 
@@ -37,7 +36,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
     try {
       final wishlist = await _wishlistService.getWishlist(widget.wishlistId);
       final items = await _wishlistService.getWishlistItems(widget.wishlistId);
-      
+
       setState(() {
         _wishlist = wishlist;
         _items = items;
@@ -65,13 +64,15 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
             PopupMenuButton(
               itemBuilder: (context) => [
                 PopupMenuItem(
-                  onTap: () {
-                    // TODO: Редактирование вишлиста
-                    Future.delayed(Duration.zero, () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Редактирование (в разработке)')),
-                      );
-                    });
+                  onTap: () async {
+                    final updated = await Navigator.pushNamed(
+                      context,
+                      '/edit-wishlist',
+                      arguments: widget.wishlistId,
+                    );
+                    if (updated != null || updated == true) {
+                      _loadData();
+                    }
                   },
                   child: const Row(
                     children: [
@@ -81,8 +82,9 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
                     ],
                   ),
                 ),
+                // кнопка удаления
                 PopupMenuItem(
-                  onTap: () => _deleteWishlist(),
+                  onTap: _deleteWishlist,
                   child: const Row(
                     children: [
                       Icon(Icons.delete, size: 20, color: Colors.red),
@@ -99,7 +101,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _buildContent(),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _navigateToAddItem(),
+        onPressed: _navigateToAddItem,
         backgroundColor: AppColors.primary,
         icon: const Icon(Icons.add, color: Colors.white),
         label: const Text('Добавить товар', style: TextStyle(color: Colors.white)),
@@ -116,8 +118,8 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
       onRefresh: _loadData,
       child: Column(
         children: [
-          // Заголовок с описанием
-          if (_wishlist!.description != null)
+          // описание и информация
+          if (_wishlist!.description != null && _wishlist!.description!.isNotEmpty)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
@@ -137,11 +139,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(
-                        _getPrivacyIcon(),
-                        size: 16,
-                        color: AppColors.textSecondary,
-                      ),
+                      Icon(_getPrivacyIcon(), size: 16, color: AppColors.textSecondary),
                       const SizedBox(width: 4),
                       Text(
                         _getPrivacyLabel(),
@@ -160,11 +158,9 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
               ),
             ),
 
-          // Список товаров
+          // список товаров
           Expanded(
-            child: _items.isEmpty
-                ? _buildEmptyState()
-                : _buildItemsList(),
+            child: _items.isEmpty ? _buildEmptyState() : _buildItemsList(),
           ),
         ],
       ),
@@ -199,7 +195,6 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
   }
 
   Widget _buildItemsList() {
-    // Группируем по приоритету
     final highPriority = _items.where((i) => i.priority == ItemPriority.high).toList();
     final mediumPriority = _items.where((i) => i.priority == ItemPriority.medium).toList();
     final lowPriority = _items.where((i) => i.priority == ItemPriority.low).toList();
@@ -208,10 +203,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         if (highPriority.isNotEmpty) ...[
-          _PriorityHeader(
-            priority: ItemPriority.high,
-            count: highPriority.length,
-          ),
+          _PriorityHeader(priority: ItemPriority.high, count: highPriority.length),
           const SizedBox(height: 8),
           ...highPriority.map((item) => _ItemCard(
             item: item,
@@ -223,10 +215,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
           const SizedBox(height: 16),
         ],
         if (mediumPriority.isNotEmpty) ...[
-          _PriorityHeader(
-            priority: ItemPriority.medium,
-            count: mediumPriority.length,
-          ),
+          _PriorityHeader(priority: ItemPriority.medium, count: mediumPriority.length),
           const SizedBox(height: 8),
           ...mediumPriority.map((item) => _ItemCard(
             item: item,
@@ -238,10 +227,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
           const SizedBox(height: 16),
         ],
         if (lowPriority.isNotEmpty) ...[
-          _PriorityHeader(
-            priority: ItemPriority.low,
-            count: lowPriority.length,
-          ),
+          _PriorityHeader(priority: ItemPriority.low, count: lowPriority.length),
           const SizedBox(height: 8),
           ...lowPriority.map((item) => _ItemCard(
             item: item,
@@ -251,7 +237,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
             onReserve: () => _toggleReservation(item),
           )),
         ],
-        const SizedBox(height: 80), // Отступ для FAB
+        const SizedBox(height: 80),
       ],
     );
   }
@@ -304,7 +290,10 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
     Navigator.pushNamed(
       context,
       '/item-detail',
-      arguments: item,
+      arguments: {
+        'item': item,
+        'isOwner': true,
+      },
     );
   }
 
@@ -321,9 +310,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Удалить'),
           ),
         ],
@@ -362,9 +349,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Удалить'),
           ),
         ],
@@ -375,7 +360,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
       try {
         await _wishlistService.deleteWishlist(widget.wishlistId);
         if (mounted) {
-          Navigator.pop(context, true); // Возвращаемся назад
+          Navigator.pop(context, true); // Возврат на предыдущий экран с флагом обновления
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Вишлист удален')),
           );
@@ -418,15 +403,12 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
   }
 }
 
-// Заголовок приоритета
+// заголовок приоритета
 class _PriorityHeader extends StatelessWidget {
   final ItemPriority priority;
   final int count;
 
-  const _PriorityHeader({
-    required this.priority,
-    required this.count,
-  });
+  const _PriorityHeader({required this.priority, required this.count});
 
   @override
   Widget build(BuildContext context) {
@@ -461,23 +443,19 @@ class _PriorityHeader extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           label,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: color,
-          ),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color),
         ),
         const SizedBox(width: 8),
         Text(
           '($count)',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: color,
-          ),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
         ),
       ],
     );
   }
 }
 
-// Карточка товара
+// карточка товара
 class _ItemCard extends StatelessWidget {
   final WishlistItem item;
   final VoidCallback onTap;
@@ -504,7 +482,6 @@ class _ItemCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              // Иконка/изображение товара
               Container(
                 width: 60,
                 height: 60,
@@ -519,8 +496,6 @@ class _ItemCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              
-              // Информация о товаре
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -552,11 +527,7 @@ class _ItemCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(
-                            Icons.bookmark,
-                            size: 14,
-                            color: AppColors.success,
-                          ),
+                          Icon(Icons.bookmark, size: 14, color: AppColors.success),
                           const SizedBox(width: 4),
                           Text(
                             'Забронировано',
@@ -571,8 +542,6 @@ class _ItemCard extends StatelessWidget {
                   ],
                 ),
               ),
-              
-              // Меню действий
               PopupMenuButton(
                 itemBuilder: (context) => [
                   PopupMenuItem(

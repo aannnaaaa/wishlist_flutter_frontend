@@ -1,9 +1,8 @@
-// Модель пользователя - описывает структуру данных юзера
 class User {
   final int id;
   final String name;
   final String email;
-  final String? avatar; // ? означает что может быть null
+  final String? avatar;
   final int? age;
   final int? height;
   final String? clothingSize;
@@ -28,27 +27,31 @@ class User {
     required this.updatedAt,
   });
 
-  // Создаем объект User из JSON (который приходит от API)
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
-      id: json['id'],
-      name: json['name'],
-      email: json['email'],
-      avatar: json['avatar'],
-      age: json['age'],
-      height: json['height'],
-      clothingSize: json['clothing_size'],
-      shoeSize: json['shoe_size'],
-      bio: json['bio'],
-      emailVerifiedAt: json['email_verified_at'] != null 
-          ? DateTime.parse(json['email_verified_at']) 
+      id: json['id'] as int,
+      name: (json['name'] as String?) ?? 'Без имени',
+      email: (json['email'] as String?) ?? 'no@email.com',
+      avatar: json['avatar'] as String?,
+      age: json['age'] as int?,
+      height: json['height'] as int?,
+      clothingSize: json['clothing_size'] as String?,
+      shoeSize: json['shoe_size'] as int?,
+      bio: json['bio'] as String?,
+      emailVerifiedAt: json['email_verified_at'] != null
+          ? DateTime.parse(json['email_verified_at'] as String)
           : null,
-      createdAt: DateTime.parse(json['created_at']),
-      updatedAt: DateTime.parse(json['updated_at']),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'] as String)
+          : DateTime.now(),
+
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'] as String)
+          : DateTime.now(),
+
     );
   }
 
-  // Преобразуем объект User в JSON (для отправки на API)
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -66,7 +69,6 @@ class User {
     };
   }
 
-  // Создаем копию объекта с измененными полями
   User copyWith({
     int? id,
     String? name,

@@ -1,4 +1,5 @@
-// Модель вишлиста (списка желаний)
+import 'wishlist_item.dart';
+
 class Wishlist {
   final int id;
   final int userId;
@@ -8,6 +9,8 @@ class Wishlist {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  final List<WishlistItem>? items;
+
   Wishlist({
     required this.id,
     required this.userId,
@@ -16,6 +19,7 @@ class Wishlist {
     required this.privacy,
     required this.createdAt,
     required this.updatedAt,
+    this.items,
   });
 
   factory Wishlist.fromJson(Map<String, dynamic> json) {
@@ -27,6 +31,12 @@ class Wishlist {
       privacy: WishlistPrivacy.fromString(json['privacy']),
       createdAt: DateTime.parse(json['created_at']),
       updatedAt: DateTime.parse(json['updated_at']),
+
+      items: json['items'] != null
+          ? (json['items'] as List)
+          .map((i) => WishlistItem.fromJson(i))
+          .toList()
+          : null,
     );
   }
 
@@ -50,6 +60,7 @@ class Wishlist {
     WishlistPrivacy? privacy,
     DateTime? createdAt,
     DateTime? updatedAt,
+    List<WishlistItem>? items,
   }) {
     return Wishlist(
       id: id ?? this.id,
@@ -59,11 +70,11 @@ class Wishlist {
       privacy: privacy ?? this.privacy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      items: items ?? this.items,
     );
   }
 }
 
-// Enum для приватности вишлиста
 enum WishlistPrivacy {
   public('public'),
   friends('friends'),

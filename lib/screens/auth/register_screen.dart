@@ -13,24 +13,22 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  // Контроллеры для текстовых полей
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _passwordConfirmController = TextEditingController();
   
-  // Ключ формы для валидации
+  // ключ формы для валидации
   final _formKey = GlobalKey<FormState>();
   
-  // Сервис авторизации
-  final _authService = AuthService();  // Используем Mock сервис
+  // сервис авторизации
+  final _authService = AuthService();
   
-  // Состояние загрузки
+  // состояние загрузки
   bool _isLoading = false;
   
   @override
   void dispose() {
-    // Очищаем контроллеры при удалении виджета
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -38,9 +36,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
   
-  // Функция регистрации
+  // функция регистрации
   Future<void> _register() async {
-    // Проверяем валидацию формы
+    // проверяем валидацию формы
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -50,7 +48,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     
     try {
-      // Отправляем запрос на регистрацию
+      // отправляем запрос на регистрацию
       await _authService.register(
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),
@@ -58,16 +56,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         passwordConfirmation: _passwordConfirmController.text,
       );
       
-      // Если успешно, переходим на главный экран
+      // если успешно переходим на главный экран
       if (mounted) {
-        // TODO: Заменить на переход на главный экран
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Регистрация успешна!')),
         );
         Navigator.pushReplacementNamed(context, '/home');
       }
     } catch (e) {
-      // Показываем ошибку
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -88,7 +84,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // AppBar с кнопкой назад
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),

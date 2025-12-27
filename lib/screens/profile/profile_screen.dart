@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../config/routes.dart';
 import '../../config/theme.dart';
+import '../../models/reservation.dart';
+import '../../models/wishlist_item.dart';
 import '../../services/auth_service.dart';
+import '../../services/reservation_service.dart';
+import '../../services/wishlist_service.dart';
 import '../../models/user.dart';
 
 // Экран профиля
@@ -15,6 +20,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _authService = AuthService();
   User? _user;
   bool _isLoading = true;
+
+  List<Reservation> _myReservations = [];
+  final _reservationService = ReservationService();
 
   @override
   void initState() {
@@ -31,8 +39,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final user = await _authService.getCurrentUser();
       setState(() {
         _user = user;
-        _isLoading = false;
       });
+      // загрузка бронирований после получения пользователя
+      await _loadReservations();
     } catch (e) {
       setState(() {
         _isLoading = false;
@@ -43,6 +52,94 @@ class _ProfileScreenState extends State<ProfileScreen> {
         );
       }
     }
+  }
+
+  Future<void> _loadReservations() async {
+    try {
+      final reservations = await _reservationService.getMyReservations();
+      setState(() {
+        _myReservations = reservations;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ошибка загрузки брони: $e')),
+        );
+      }
+    }
+  }
+
+  Widget _buildReservationsList() {
+    if (_myReservations.isEmpty) {
+      return const Center(
+        child: Text('У вас нет активных броней', style: TextStyle(color: Colors.grey)),
+      );
+    }
+
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _myReservations.length,
+      itemBuilder: (context, index) {
+        final res = _myReservations[index];
+
+        return Card(
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(16),
+            title: Text(
+              res.itemName,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (res.item?.description != null && res.item!.description!.isNotEmpty)
+                  Text(
+                    res.item!.description!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+
+                const SizedBox(height: 4),
+
+                Text(
+                  res.wishlist != null && res.wishlistOwner != null
+                      ? '${res.wishlist!.name} • ${res.wishlistOwner!.name}'
+                      : 'Вишлист недоступен',
+                  style: const TextStyle(color: Colors.grey),
+                ),
+              ],
+            ),
+
+            leading: const Icon(Icons.card_giftcard, size: 40, color: AppColors.primary),
+            onTap: () async {
+              if (res.item == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Детали подарка недоступны')),
+                );
+                return;
+              }
+
+              final result = await Navigator.pushNamed(
+                context,
+                AppRoutes.itemDetail,
+                arguments: {
+                  'item': res.item,
+                  'isOwner': false,
+                },
+              );
+
+              if (result == true) {
+                _loadReservations(); // обновляем список бронирований
+              }
+            },
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _logout() async {
@@ -71,11 +168,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       try {
         await _authService.logout();
         if (mounted) {
-          // Переходим на экран приветствия и удаляем всю историю
           Navigator.pushNamedAndRemoveUntil(
             context,
             '/welcome',
-            (route) => false,
+                (route) => false,
           );
         }
       } catch (e) {
@@ -90,27 +186,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Профиль'),
-        automaticallyImplyLeading: false, // Убираем кнопку назад
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Настройки (в разработке)')),
-              );
-            },
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _user == null
-              ? _buildErrorState()
-              : _buildProfile(),
-    );
+    return _isLoading
+        ? const Center(child: CircularProgressIndicator())
+        : _user == null
+        ? _buildErrorState()
+        : _buildProfile();
   }
 
   Widget _buildErrorState() {
@@ -147,98 +227,110 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Аватар и имя
+            // аватар и имя
             CircleAvatar(
               radius: 50,
               backgroundColor: AppColors.primary.withOpacity(0.2),
-              backgroundImage: _user!.avatar != null
-                  ? NetworkImage(_user!.avatar!)
-                  : null,
+              backgroundImage:
+              _user!.avatar != null ? NetworkImage(_user!.avatar!) : null,
               child: _user!.avatar == null
                   ? Text(
-                      _user!.name[0].toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 40,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    )
+                _user!.name[0].toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 40,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              )
                   : null,
             ),
             const SizedBox(height: 16),
-            
             Text(
               _user!.name,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 4),
-            
             Text(
               _user!.email,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
-            
             const SizedBox(height: 24),
-            
-            // Кнопка редактирования профиля
+            // кнопка редактирования профиля
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () async {
                   final result = await Navigator.pushNamed(context, '/edit-profile');
                   if (result == true) {
-                    _loadUser();
+                    _loadUser(); // чтобы профиль обновился сразу
                   }
+
                 },
                 icon: const Icon(Icons.edit),
                 label: const Text('Редактировать профиль'),
               ),
             ),
-            
             const SizedBox(height: 32),
-            
-            // Информация профиля
-            if (_user!.bio != null) ...[
-              _InfoSection(
-                title: 'О себе',
-                child: Text(
-                  _user!.bio!,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
+            // информация профиля
+            _InfoSection(
+              title: 'О себе',
+              child: (_user!.bio != null && _user!.bio!.trim().isNotEmpty)
+                  ? Text(
+                _user!.bio!,
+                style: Theme.of(context).textTheme.bodyMedium,
+              )
+                  : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Эти данные помогут друзьям выбрать идеальный подарок!',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '• Укажите предпочтения в стиле\n'
+                        '• Любимые цвета\n'
+                        '• Увлечения и хобби',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-            ],
-            
+            ),
+            const SizedBox(height: 16),
+
             _InfoSection(
               title: 'Основная информация',
               child: Column(
                 children: [
                   if (_user!.age != null)
                     _InfoRow(
-                      icon: Icons.cake,
-                      label: 'Возраст',
-                      value: '${_user!.age} лет',
-                    ),
+                        icon: Icons.cake,
+                        label: 'Возраст',
+                        value: '${_user!.age} лет'),
                   if (_user!.height != null)
                     _InfoRow(
-                      icon: Icons.height,
-                      label: 'Рост',
-                      value: '${_user!.height} см',
-                    ),
+                        icon: Icons.height,
+                        label: 'Рост',
+                        value: '${_user!.height} см'),
                   if (_user!.clothingSize != null)
                     _InfoRow(
-                      icon: Icons.checkroom,
-                      label: 'Размер одежды',
-                      value: _user!.clothingSize!,
-                    ),
+                        icon: Icons.checkroom,
+                        label: 'Размер одежды',
+                        value: _user!.clothingSize!),
                   if (_user!.shoeSize != null)
                     _InfoRow(
-                      icon: Icons.shopping_bag,
-                      label: 'Размер обуви',
-                      value: '${_user!.shoeSize}',
-                    ),
+                        icon: Icons.shopping_bag,
+                        label: 'Размер обуви',
+                        value: '${_user!.shoeSize}'),
                   if (_user!.age == null &&
                       _user!.height == null &&
                       _user!.clothingSize == null &&
@@ -247,44 +339,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       padding: const EdgeInsets.all(16),
                       child: Text(
                         'Заполните информацию о себе',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: AppColors.textSecondary),
                       ),
                     ),
                 ],
               ),
             ),
-            
             const SizedBox(height: 16),
-            
-            // Дополнительные заметки
+
+            // блок бронирований
             _InfoSection(
-              title: 'Дополнительные заметки',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Эти данные помогут друзьям выбрать идеальный подарок!',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '• Укажите предпочтения в стиле\n'
-                    '• Любимые цвета\n'
-                    '• Увлечения и хобби',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+              title: 'Мои бронирования',
+              child: _buildReservationsList(),
             ),
-            
-            const SizedBox(height: 32),
-            
-            // Кнопка выхода
+            const SizedBox(height: 16),
+            // кнопка выхода
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -296,7 +368,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-            
             const SizedBox(height: 16),
           ],
         ),
@@ -305,7 +376,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-// Секция информации
+// секция информации
 class _InfoSection extends StatelessWidget {
   final String title;
   final Widget child;
@@ -330,9 +401,10 @@ class _InfoSection extends StatelessWidget {
         children: [
           Text(
             title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: AppColors.primary,
-            ),
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(color: AppColors.primary),
           ),
           const SizedBox(height: 12),
           child,
@@ -342,7 +414,7 @@ class _InfoSection extends StatelessWidget {
   }
 }
 
-// Строка информации
+// строка информации
 class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -370,9 +442,10 @@ class _InfoRow extends StatelessWidget {
           ),
           Text(
             value,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),

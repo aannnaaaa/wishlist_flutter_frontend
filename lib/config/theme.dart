@@ -1,36 +1,36 @@
 import 'package:flutter/material.dart';
 
-// Цвета приложения
+// цвета приложения
 class AppColors {
-  // Основные цвета
+  // основные цвета
   static const Color primary = Color(0xFF6C5CE7);
   static const Color primaryDark = Color(0xFF5B4BC4);
   static const Color primaryLight = Color(0xFF8E7EF0);
   
-  // Цвета статусов
+  // цвета статусов
   static const Color success = Color(0xFF00B894);
   static const Color error = Color(0xFFD63031);
   static const Color warning = Color(0xFFFFBE0B);
   static const Color info = Color(0xFF0984E3);
   
-  // Текст
+  // текст
   static const Color textPrimary = Color(0xFF2D3436);
   static const Color textSecondary = Color(0xFF636E72);
   static const Color textHint = Color(0xFFB2BEC3);
   
-  // Фон
+  // фон
   static const Color background = Color(0xFFF8F9FA);
   static const Color surface = Colors.white;
   static const Color divider = Color(0xFFE9ECEF);
 }
 
-// Тема приложения
+// тема приложения
 class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       
-      // Основные цвета
+      // основные цвета
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
@@ -40,10 +40,10 @@ class AppTheme {
         surface: AppColors.surface,
       ),
       
-      // Цвет скаффолда
+      // цвет скаффолда
       scaffoldBackgroundColor: AppColors.background,
       
-      // AppBar тема
+      // верхняя панель
       appBarTheme: const AppBarTheme(
         centerTitle: false,
         elevation: 0,
@@ -56,7 +56,7 @@ class AppTheme {
         ),
       ),
       
-      // Карточки
+      // карточки
       cardTheme: CardThemeData(
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -68,7 +68,7 @@ class AppTheme {
       ),
 
 
-      // Кнопки
+      // кнопки
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -110,7 +110,7 @@ class AppTheme {
         ),
       ),
       
-      // Текстовые поля
+      // текст
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
@@ -137,8 +137,7 @@ class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         hintStyle: const TextStyle(color: AppColors.textHint),
       ),
-      
-      // Типографика
+
       textTheme: const TextTheme(
         // Заголовки
         headlineLarge: TextStyle(
@@ -157,7 +156,7 @@ class AppTheme {
           color: AppColors.textPrimary,
         ),
         
-        // Заголовки разделов
+        // заголовки разделов
         titleLarge: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w600,
@@ -174,7 +173,7 @@ class AppTheme {
           color: AppColors.textPrimary,
         ),
         
-        // Основной текст
+        // основной текст
         bodyLarge: TextStyle(
           fontSize: 16,
           color: AppColors.textPrimary,
@@ -188,7 +187,7 @@ class AppTheme {
           color: AppColors.textSecondary,
         ),
         
-        // Лейблы
+        // лейблы
         labelLarge: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
@@ -206,20 +205,19 @@ class AppTheme {
         ),
       ),
       
-      // Иконки
+      // иконки
       iconTheme: const IconThemeData(
         color: AppColors.textPrimary,
         size: 24,
       ),
-      
-      // Divider
+
       dividerTheme: const DividerThemeData(
         color: AppColors.divider,
         thickness: 1,
         space: 1,
       ),
       
-      // BottomNavigationBar
+      // нижняя панелька
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: Colors.white,
         selectedItemColor: AppColors.primary,

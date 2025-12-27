@@ -1,83 +1,5 @@
-// Модель дружбы (заявка в друзья)
-class Friendship {
-  final int id;
-  final int userId;
-  final int friendId;
-  final FriendshipStatus status;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  
-  // Дополнительные поля для отображения данных друга
-  final String? friendName;
-  final String? friendAvatar;
-  final String? friendEmail;
+import 'user.dart';
 
-  Friendship({
-    required this.id,
-    required this.userId,
-    required this.friendId,
-    required this.status,
-    required this.createdAt,
-    required this.updatedAt,
-    this.friendName,
-    this.friendAvatar,
-    this.friendEmail,
-  });
-
-  factory Friendship.fromJson(Map<String, dynamic> json) {
-    return Friendship(
-      id: json['id'],
-      userId: json['user_id'],
-      friendId: json['friend_id'],
-      status: FriendshipStatus.fromString(json['status']),
-      createdAt: DateTime.parse(json['created_at']),
-      updatedAt: DateTime.parse(json['updated_at']),
-      friendName: json['friend_name'],
-      friendAvatar: json['friend_avatar'],
-      friendEmail: json['friend_email'],
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'user_id': userId,
-      'friend_id': friendId,
-      'status': status.value,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
-      'friend_name': friendName,
-      'friend_avatar': friendAvatar,
-      'friend_email': friendEmail,
-    };
-  }
-
-  Friendship copyWith({
-    int? id,
-    int? userId,
-    int? friendId,
-    FriendshipStatus? status,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-    String? friendName,
-    String? friendAvatar,
-    String? friendEmail,
-  }) {
-    return Friendship(
-      id: id ?? this.id,
-      userId: userId ?? this.userId,
-      friendId: friendId ?? this.friendId,
-      status: status ?? this.status,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      friendName: friendName ?? this.friendName,
-      friendAvatar: friendAvatar ?? this.friendAvatar,
-      friendEmail: friendEmail ?? this.friendEmail,
-    );
-  }
-}
-
-// Enum для статуса дружбы
 enum FriendshipStatus {
   pending('pending'),
   accepted('accepted'),
@@ -87,15 +9,64 @@ enum FriendshipStatus {
   const FriendshipStatus(this.value);
 
   static FriendshipStatus fromString(String value) {
-    switch (value) {
-      case 'pending':
-        return FriendshipStatus.pending;
-      case 'accepted':
-        return FriendshipStatus.accepted;
-      case 'rejected':
-        return FriendshipStatus.rejected;
-      default:
-        return FriendshipStatus.pending;
-    }
+    return values.firstWhere(
+          (e) => e.value == value,
+      orElse: () => FriendshipStatus.pending,
+    );
+  }
+
+  bool get isPending => this == FriendshipStatus.pending;
+  bool get isAccepted => this == FriendshipStatus.accepted;
+  bool get isRejected => this == FriendshipStatus.rejected;
+}
+
+class Friendship {
+  final int id;
+  final int userId;
+  final int friendId;
+  final FriendshipStatus status;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  // данные о друге
+  final String? friendName;
+  final String? friendEmail;
+  final String? friendAvatar;
+
+
+
+  Friendship({
+    required this.id,
+    required this.userId,
+    required this.friendId,
+    required this.status,
+    required this.createdAt,
+    required this.updatedAt,
+    this.friendName,
+    this.friendEmail,
+    this.friendAvatar,
+  });
+
+  factory Friendship.fromJson(Map<String, dynamic> json) {
+    return Friendship(
+      id: json['id'] as int,
+      userId: json['user_id'] as int,
+      friendId: json['friend_id'] as int,
+      status: FriendshipStatus.fromString(json['status'] as String),
+      createdAt: DateTime.parse(json['created_at'] as String),
+      updatedAt: DateTime.parse(json['updated_at'] as String),
+      friendName: json['friend_name'] as String?,
+      friendEmail: json['friend_email'] as String?,
+      friendAvatar: json['friend_avatar'] as String?,
+    );
+  }
+
+  String get displayName => friendName ?? 'Пользователь #${friendId}';
+
+  bool get isIncoming => friendId == null;
+
+  @override
+  String toString() {
+    return 'Friendship(id: $id, userId: $userId, friendId: $friendId, status: $status, friendName: $friendName)';
   }
 }

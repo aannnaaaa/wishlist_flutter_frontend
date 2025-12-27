@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_textfield.dart';
-
+import 'dart:convert';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 import '../../services/auth_service.dart';
+import '../../models/user.dart';
 
-// Экран редактирования профиля
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -15,17 +17,21 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _authService = AuthService(); 
-  
-  late TextEditingController _nameController;
-  late TextEditingController _emailController;
-  late TextEditingController _ageController;
-  late TextEditingController _heightController;
-  late TextEditingController _shoeSizeController;
-  late TextEditingController _bioController;
-  
+  final _authService = AuthService();
+
+  File? _avatarFile;
+  String? _avatarBase64;
+  User? _user;
+
+  TextEditingController _nameController = TextEditingController();
+  TextEditingController _emailController = TextEditingController();
+  TextEditingController _ageController = TextEditingController();
+  TextEditingController _heightController = TextEditingController();
+  TextEditingController _shoeSizeController = TextEditingController();
+  TextEditingController _bioController = TextEditingController();
+
   String? _clothingSize;
-  bool _isLoading = false;
+  bool _isLoading = true;
 
   final List<String> _clothingSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
@@ -36,24 +42,35 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _loadUserData() async {
+    setState(() {
+      _isLoading = true;
+    });
+
     try {
       final user = await _authService.getCurrentUser();
-      
-      _nameController = TextEditingController(text: user.name);
-      _emailController = TextEditingController(text: user.email);
-      _ageController = TextEditingController(text: user.age?.toString() ?? '');
-      _heightController = TextEditingController(text: user.height?.toString() ?? '');
-      _shoeSizeController = TextEditingController(text: user.shoeSize?.toString() ?? '');
-      _bioController = TextEditingController(text: user.bio ?? '');
-      
-      setState(() {
-        _clothingSize = user.clothingSize;
-      });
+      if (mounted) {
+        setState(() {
+          _user = user;
+          _nameController.text = user.name ?? '';
+          _emailController.text = user.email ?? '';
+          _ageController.text = user.age?.toString() ?? '';
+          _heightController.text = user.height?.toString() ?? '';
+          _shoeSizeController.text = user.shoeSize?.toString() ?? '';
+          _bioController.text = user.bio ?? '';
+          _clothingSize = user.clothingSize;
+        });
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Ошибка загрузки: $e')),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
       }
     }
   }
@@ -70,13 +87,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _saveProfile() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    setState(() => _isLoading = true);
 
     try {
       await _authService.updateProfile(
@@ -86,7 +99,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         height: _heightController.text.isEmpty ? null : int.tryParse(_heightController.text),
         clothingSize: _clothingSize,
         shoeSize: _shoeSizeController.text.isEmpty ? null : int.tryParse(_shoeSizeController.text),
-        bio: _bioController.text.isEmpty ? null : _bioController.text.trim(),
+        bio: _bioController.text.trim().isEmpty ? '' : _bioController.text.trim(),
+        avatarFile: _avatarFile,
       );
 
       if (mounted) {
@@ -105,38 +119,60 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         );
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
+
+  Future<void> _pickAvatar() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 600,
+      maxHeight: 600,
+      imageQuality: 80,
+    );
+
+    if (pickedFile != null) {
+      setState(() => _avatarFile = File(pickedFile.path));
+    }
+  }
+
+
   @override
   Widget build(BuildContext context) {
+    ImageProvider? avatarImage;
+    if (_avatarFile != null) {
+      avatarImage = FileImage(_avatarFile!);
+    } else if (_user?.avatar != null) {
+      avatarImage = NetworkImage(_user!.avatar!);
+    }
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Редактировать профиль'),
-      ),
+      appBar: AppBar(title: const Text('Редактировать профиль')),
       body: SafeArea(
         child: Form(
           key: _formKey,
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              // Аватар
               Center(
                 child: Stack(
                   children: [
                     CircleAvatar(
                       radius: 50,
                       backgroundColor: AppColors.primary.withOpacity(0.2),
-                      child: const Icon(
-                        Icons.person,
-                        size: 50,
-                        color: AppColors.primary,
-                      ),
+                      backgroundImage: avatarImage,
+                      child: avatarImage == null
+                          ? Text(
+                        _user?.name != null ? _user!.name[0].toUpperCase() : '',
+                        style: const TextStyle(
+                          fontSize: 40,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      )
+                          : null,
                     ),
                     Positioned(
                       right: 0,
@@ -147,193 +183,67 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         child: IconButton(
                           icon: const Icon(Icons.camera_alt, size: 18, color: Colors.white),
                           padding: EdgeInsets.zero,
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Загрузка фото (в разработке)')),
-                            );
-                          },
+                          onPressed: _pickAvatar,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              
               const SizedBox(height: 32),
-              
-              // Основная информация
-              Text(
-                'Основная информация',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.primary,
-                ),
-              ),
+              Text('Основная информация',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AppColors.primary)),
               const SizedBox(height: 16),
-              
-              CustomTextField(
-                label: 'Имя *',
-                hint: 'Ваше имя',
-                controller: _nameController,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Введите имя';
-                  }
-                  return null;
-                },
-              ),
-              
+              CustomTextField(label: 'Имя *', hint: 'Ваше имя', controller: _nameController, validator: (v) {
+                if (v == null || v.isEmpty) return 'Введите имя';
+                return null;
+              }),
               const SizedBox(height: 20),
-              
               CustomTextField(
                 label: 'Email *',
                 hint: 'example@email.com',
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Введите email';
-                  }
-                  if (!value.contains('@')) {
-                    return 'Введите корректный email';
-                  }
+                validator: (v) {
+                  if (v == null || v.isEmpty) return 'Введите email';
+                  if (!v.contains('@')) return 'Введите корректный email';
                   return null;
                 },
               ),
-              
               const SizedBox(height: 32),
-              
-              // Параметры
-              Text(
-                'Параметры для подарков',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.primary,
-                ),
-              ),
+              Text('Параметры для подарков',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AppColors.primary)),
               const SizedBox(height: 8),
-              Text(
-                'Помогите друзьям выбрать подарок идеального размера',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
+              Text('Помогите друзьям выбрать подарок идеального размера',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 16),
-              
-              CustomTextField(
-                label: 'Возраст',
-                hint: '25',
-                controller: _ageController,
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value != null && value.isNotEmpty) {
-                    final age = int.tryParse(value);
-                    if (age == null || age < 1 || age > 120) {
-                      return 'Введите корректный возраст';
-                    }
-                  }
-                  return null;
-                },
-              ),
-              
+              CustomTextField(label: 'Возраст', hint: '25', controller: _ageController, keyboardType: TextInputType.number),
               const SizedBox(height: 20),
-              
-              CustomTextField(
-                label: 'Рост (см)',
-                hint: '170',
-                controller: _heightController,
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value != null && value.isNotEmpty) {
-                    final height = int.tryParse(value);
-                    if (height == null || height < 50 || height > 250) {
-                      return 'Введите корректный рост';
-                    }
-                  }
-                  return null;
-                },
-              ),
-              
+              CustomTextField(label: 'Рост (см)', hint: '170', controller: _heightController, keyboardType: TextInputType.number),
               const SizedBox(height: 20),
-              
-              // Размер одежды
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Размер одежды',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    value: _clothingSize,
-                    decoration: const InputDecoration(
-                      hintText: 'Выберите размер',
-                    ),
-                    items: _clothingSizes.map((size) {
-                      return DropdownMenuItem(
-                        value: size,
-                        child: Text(size),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      setState(() {
-                        _clothingSize = value;
-                      });
-                    },
-                  ),
-                ],
+              Text('Размер одежды', style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: _clothingSize,
+                decoration: const InputDecoration(hintText: 'Выберите размер'),
+                items: _clothingSizes.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                onChanged: (v) => setState(() => _clothingSize = v),
               ),
-              
               const SizedBox(height: 20),
-              
-              CustomTextField(
-                label: 'Размер обуви',
-                hint: '38',
-                controller: _shoeSizeController,
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value != null && value.isNotEmpty) {
-                    final size = int.tryParse(value);
-                    if (size == null || size < 20 || size > 60) {
-                      return 'Введите корректный размер';
-                    }
-                  }
-                  return null;
-                },
-              ),
-              
+              CustomTextField(label: 'Размер обуви', hint: '38', controller: _shoeSizeController, keyboardType: TextInputType.number),
               const SizedBox(height: 32),
-              
-              // О себе
-              Text(
-                'О себе',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.primary,
-                ),
-              ),
+              Text('О себе', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AppColors.primary)),
               const SizedBox(height: 16),
-              
               CustomTextField(
                 label: 'Био',
-                hint: 'Расскажите о своих интересах и увлечениях...',
+                hint: 'Например:\n• предпочтения в стиле\n• любимые цвета\n• увлечения и хобби',
                 controller: _bioController,
                 maxLines: 4,
               ),
-              
               const SizedBox(height: 32),
-              
-              // Кнопка сохранения
-              CustomButton(
-                text: 'Сохранить изменения',
-                onPressed: _saveProfile,
-                isLoading: _isLoading,
-              ),
-              
+              CustomButton(text: 'Сохранить изменения', onPressed: _saveProfile, isLoading: _isLoading),
               const SizedBox(height: 12),
-              
-              OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Отмена'),
-              ),
+              OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
             ],
           ),
         ),

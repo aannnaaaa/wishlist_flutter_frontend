@@ -3,15 +3,16 @@ import '../../config/theme.dart';
 import '../../models/wishlist.dart';
 import '../../services/wishlist_service.dart';
 
-// Экран со списком вишлистов
 class WishlistListScreen extends StatefulWidget {
-  const WishlistListScreen({super.key});
+  final VoidCallback? onCreateWishlist;
+
+  const WishlistListScreen({super.key, this.onCreateWishlist});
 
   @override
-  State<WishlistListScreen> createState() => _WishlistListScreenState();
+  State<WishlistListScreen> createState() => WishlistListScreenState();
 }
 
-class _WishlistListScreenState extends State<WishlistListScreen> {
+class WishlistListScreenState extends State<WishlistListScreen> {
   final _wishlistService = WishlistService();
   List<Wishlist> _wishlists = [];
   bool _isLoading = true;
@@ -39,7 +40,7 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ошибка: $e')),
+          SnackBar(content: Text('Ошибка загрузки вишлистов: $e')),
         );
       }
     }
@@ -47,36 +48,13 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Мои вишлисты'),
-        automaticallyImplyLeading: false, // Убираем кнопку назад
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {
-              // TODO: Поиск
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Поиск (в разработке)')),
-              );
-            },
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _wishlists.isEmpty
-              ? _buildEmptyState()
-              : _buildWishlistList(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _showCreateWishlistDialog,
-        backgroundColor: AppColors.primary,
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
-    );
+    return _isLoading
+        ? const Center(child: CircularProgressIndicator())
+        : _wishlists.isEmpty
+        ? _buildEmptyState()
+        : _buildWishlistList();
   }
 
-  // Пустое состояние
   Widget _buildEmptyState() {
     return Center(
       child: Column(
@@ -96,12 +74,12 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
           Text(
             'Создайте первый вишлист!',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+              color: AppColors.textSecondary,
+            ),
           ),
           const SizedBox(height: 24),
           ElevatedButton.icon(
-            onPressed: _showCreateWishlistDialog,
+            onPressed: widget.onCreateWishlist ?? showCreateWishlistDialog,
             icon: const Icon(Icons.add),
             label: const Text('Создать вишлист'),
           ),
@@ -110,7 +88,6 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
     );
   }
 
-  // Список вишлистов
   Widget _buildWishlistList() {
     return RefreshIndicator(
       onRefresh: _loadWishlists,
@@ -131,7 +108,16 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
                 _loadWishlists();
               }
             },
-            onEdit: () => _showEditWishlistDialog(wishlist),
+            onEdit: () async {
+              final updated = await Navigator.pushNamed(
+                context,
+                '/edit-wishlist',
+                arguments: wishlist.id,
+              );
+              if (updated != null) {
+                _loadWishlists();
+              }
+            },
             onDelete: () => _deleteWishlist(wishlist.id),
           );
         },
@@ -139,122 +125,14 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
     );
   }
 
-  // Диалог создания вишлиста
-  void _showCreateWishlistDialog() {
-    final nameController = TextEditingController();
-    final descController = TextEditingController();
-    WishlistPrivacy privacy = WishlistPrivacy.friends;
-
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Новый вишлист'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Название',
-                    hintText: 'Например: День рождения',
-                  ),
-                  autofocus: true,
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: descController,
-                  decoration: const InputDecoration(
-                    labelText: 'Описание',
-                    hintText: 'Необязательно',
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<WishlistPrivacy>(
-                  value: privacy,
-                  decoration: const InputDecoration(
-                    labelText: 'Приватность',
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: WishlistPrivacy.public,
-                      child: Text('Публичный'),
-                    ),
-                    DropdownMenuItem(
-                      value: WishlistPrivacy.friends,
-                      child: Text('Друзья'),
-                    ),
-                    DropdownMenuItem(
-                      value: WishlistPrivacy.private,
-                      child: Text('Приватный'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setDialogState(() {
-                      privacy = value!;
-                    });
-                  },
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Отмена'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (nameController.text.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Введите название')),
-                  );
-                  return;
-                }
-
-                Navigator.pop(context);
-
-                try {
-                  await _wishlistService.createWishlist(
-                    name: nameController.text,
-                    description: descController.text.isEmpty
-                        ? null
-                        : descController.text,
-                    privacy: privacy,
-                  );
-                  _loadWishlists();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Вишлист создан!')),
-                    );
-                  }
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Ошибка: $e')),
-                    );
-                  }
-                }
-              },
-              child: const Text('Создать'),
-            ),
-          ],
-        ),
-      ),
-    );
+  // создание вишлиста
+  void showCreateWishlistDialog() {
+    Navigator.pushNamed(context, '/add-wishlist').then((_) {
+      _loadWishlists();
+    });
   }
 
-  // Диалог редактирования
-  void _showEditWishlistDialog(Wishlist wishlist) {
-    // TODO: Реализовать редактирование
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Редактирование (в разработке)')),
-    );
-  }
-
-  // Удаление вишлиста
+  // удаление вишлиста
   Future<void> _deleteWishlist(int id) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -268,9 +146,7 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Удалить'),
           ),
         ],
@@ -289,7 +165,7 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Ошибка: $e')),
+            SnackBar(content: Text('Ошибка удаления: $e')),
           );
         }
       }
@@ -297,7 +173,7 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
   }
 }
 
-// Карточка вишлиста
+// карточка вишлиста
 class _WishlistCard extends StatelessWidget {
   final Wishlist wishlist;
   final VoidCallback onTap;
@@ -333,83 +209,114 @@ class _WishlistCard extends StatelessWidget {
     }
   }
 
+  Color _getThemeColor() {
+    switch (wishlist.privacy) {
+      case WishlistPrivacy.public:
+        return Colors.green.shade600;
+      case WishlistPrivacy.friends:
+        return AppColors.primary;
+      case WishlistPrivacy.private:
+        return Colors.grey.shade600;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      elevation: 6,
+      shadowColor: AppColors.primary.withOpacity(0.15),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      wishlist.name,
-                      style: Theme.of(context).textTheme.titleMedium,
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: _getThemeColor().withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  Icons.celebration,
+                  size: 40,
+                  color: _getThemeColor(),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            wishlist.name,
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        PopupMenuButton(
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              onTap: onEdit,
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.edit, size: 20),
+                                  SizedBox(width: 8),
+                                  Text('Редактировать'),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              onTap: onDelete,
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.delete, size: 20, color: Colors.red),
+                                  SizedBox(width: 8),
+                                  Text('Удалить', style: TextStyle(color: Colors.red)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ),
-                  PopupMenuButton(
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        onTap: onEdit,
-                        child: const Row(
-                          children: [
-                            Icon(Icons.edit, size: 20),
-                            SizedBox(width: 8),
-                            Text('Редактировать'),
-                          ],
+                    if (wishlist.description != null && wishlist.description!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        wishlist.description!,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
                         ),
-                      ),
-                      PopupMenuItem(
-                        onTap: onDelete,
-                        child: const Row(
-                          children: [
-                            Icon(Icons.delete, size: 20, color: Colors.red),
-                            SizedBox(width: 8),
-                            Text('Удалить', style: TextStyle(color: Colors.red)),
-                          ],
-                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                  ),
-                ],
-              ),
-              if (wishlist.description != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  wishlist.description!,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Icon(_getPrivacyIcon(), size: 18, color: AppColors.textSecondary),
+                        const SizedBox(width: 6),
+                        Text(
+                          _getPrivacyLabel(),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const Spacer(),
+                        Icon(Icons.arrow_forward_ios, size: 18, color: AppColors.textSecondary),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    _getPrivacyIcon(),
-                    size: 16,
-                    color: AppColors.textSecondary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    _getPrivacyLabel(),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const Spacer(),
-                  Icon(
-                    Icons.arrow_forward_ios,
-                    size: 16,
-                    color: AppColors.textSecondary,
-                  ),
-                ],
               ),
             ],
           ),

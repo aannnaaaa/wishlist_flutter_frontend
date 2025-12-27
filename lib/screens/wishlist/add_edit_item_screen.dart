@@ -5,10 +5,10 @@ import '../../services/wishlist_service.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_textfield.dart';
 
-// Экран добавления/редактирования товара
+// экран добавления/редактирования товара
 class AddEditItemScreen extends StatefulWidget {
   final int wishlistId;
-  final WishlistItem? item; // null = новый товар, не null = редактирование
+  final WishlistItem? item;
 
   const AddEditItemScreen({
     super.key,
@@ -23,21 +23,21 @@ class AddEditItemScreen extends StatefulWidget {
 class _AddEditItemScreenState extends State<AddEditItemScreen> {
   final _formKey = GlobalKey<FormState>();
   final _wishlistService = WishlistService();
-  
+
   late TextEditingController _nameController;
   late TextEditingController _priceController;
   late TextEditingController _linkController;
   late TextEditingController _descriptionController;
   late TextEditingController _categoryController;
-  
+
   ItemPriority _priority = ItemPriority.medium;
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    
-    // Если редактируем - заполняем поля
+
+    // если редактируем - заполняем поля
     _nameController = TextEditingController(text: widget.item?.name);
     _priceController = TextEditingController(
       text: widget.item?.price?.toStringAsFixed(0) ?? '',
@@ -45,7 +45,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     _linkController = TextEditingController(text: widget.item?.link);
     _descriptionController = TextEditingController(text: widget.item?.description);
     _categoryController = TextEditingController(text: widget.item?.category);
-    
+
     if (widget.item != null) {
       _priority = widget.item!.priority;
     }
@@ -76,7 +76,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
           : double.tryParse(_priceController.text);
 
       if (widget.item == null) {
-        // Создаем новый товар
+        // создаем новый товар
         await _wishlistService.addItem(
           wishlistId: widget.wishlistId,
           name: _nameController.text.trim(),
@@ -94,7 +94,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
           );
         }
       } else {
-        // Обновляем существующий товар
+        // обновляем существующий товар
         await _wishlistService.updateItem(
           itemId: widget.item!.id,
           wishlistId: widget.wishlistId,
@@ -157,9 +157,9 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                   return null;
                 },
               ),
-              
+
               const SizedBox(height: 20),
-              
+
               // Цена
               CustomTextField(
                 label: 'Цена',
@@ -179,45 +179,45 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                   return null;
                 },
               ),
-              
+
               const SizedBox(height: 20),
-              
-              // Категория
+
+              // категория
               CustomTextField(
                 label: 'Категория',
                 hint: 'Например: Электроника, Одежда',
                 controller: _categoryController,
               ),
-              
+
               const SizedBox(height: 20),
-              
-              // Ссылка
+
+              // ссылка
               CustomTextField(
                 label: 'Ссылка',
                 hint: 'https://...',
                 controller: _linkController,
                 keyboardType: TextInputType.url,
               ),
-              
+
               const SizedBox(height: 20),
-              
-              // Описание
+
+              // описание
               CustomTextField(
                 label: 'Описание',
                 hint: 'Дополнительная информация',
                 controller: _descriptionController,
                 maxLines: 3,
               ),
-              
+
               const SizedBox(height: 24),
-              
-              // Приоритет
+
+              // приоритет
               Text(
                 'Приоритет',
                 style: Theme.of(context).textTheme.labelLarge,
               ),
               const SizedBox(height: 8),
-              
+
               _PrioritySelector(
                 value: _priority,
                 onChanged: (value) {
@@ -226,16 +226,16 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                   });
                 },
               ),
-              
+
               const SizedBox(height: 32),
-              
-              // Кнопка сохранения
+
+              // кнопка сохранения
               CustomButton(
                 text: isEditing ? 'Сохранить' : 'Добавить',
                 onPressed: _saveItem,
                 isLoading: _isLoading,
               ),
-              
+
               if (isEditing) ...[
                 const SizedBox(height: 12),
                 OutlinedButton(
@@ -251,7 +251,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   }
 }
 
-// Виджет выбора приоритета
+// виджет выбора приоритета
 class _PrioritySelector extends StatelessWidget {
   final ItemPriority value;
   final ValueChanged<ItemPriority> onChanged;

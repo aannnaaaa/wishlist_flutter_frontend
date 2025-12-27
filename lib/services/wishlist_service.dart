@@ -4,32 +4,28 @@ import '../models/wishlist_item.dart';
 
 class WishlistService {
   final ApiService _apiService = ApiService();
-  
-  // ========== WISHLISTS ==========
-  
-  // ✅ ИСПРАВЛЕНО - правильное получение данных из response['data']
+
+  // получить все вишлисты текущего пользователя
   Future<List<Wishlist>> getWishlists() async {
     try {
       final response = await _apiService.get('wishlists');
-      
-      // После исправлений Laravel возвращает {'data': [...]}
       final List<dynamic> data = response['data'] as List;
       return data.map((json) => Wishlist.fromJson(json)).toList();
     } catch (e) {
       rethrow;
     }
   }
-  
+
+
   Future<Wishlist> getWishlist(int id) async {
     try {
       final response = await _apiService.get('wishlists/$id');
-      // Laravel возвращает объект напрямую для show()
       return Wishlist.fromJson(response);
     } catch (e) {
       rethrow;
     }
   }
-  
+
   Future<Wishlist> createWishlist({
     required String name,
     String? description,
@@ -46,7 +42,7 @@ class WishlistService {
       rethrow;
     }
   }
-  
+
   Future<Wishlist> updateWishlist({
     required int id,
     String? name,
@@ -58,14 +54,14 @@ class WishlistService {
       if (name != null) data['name'] = name;
       if (description != null) data['description'] = description;
       if (privacy != null) data['privacy'] = privacy.value;
-      
+
       final response = await _apiService.put('wishlists/$id', data);
       return Wishlist.fromJson(response);
     } catch (e) {
       rethrow;
     }
   }
-  
+
   Future<void> deleteWishlist(int id) async {
     try {
       await _apiService.delete('wishlists/$id');
@@ -73,22 +69,17 @@ class WishlistService {
       rethrow;
     }
   }
-  
-  // ========== WISHLIST ITEMS ==========
-  
-  // ✅ ИСПРАВЛЕНО - правильное получение данных из response['data']
+
   Future<List<WishlistItem>> getWishlistItems(int wishlistId) async {
     try {
       final response = await _apiService.get('wishlists/$wishlistId/items');
-      
-      // После исправлений Laravel возвращает {'data': [...]}
       final List<dynamic> data = response['data'] as List;
       return data.map((json) => WishlistItem.fromJson(json)).toList();
     } catch (e) {
       rethrow;
     }
   }
-  
+
   Future<WishlistItem> addItem({
     required int wishlistId,
     required String name,
@@ -100,6 +91,7 @@ class WishlistService {
   }) async {
     try {
       final response = await _apiService.post('wishlists/$wishlistId/items', {
+        'wishlist_id': wishlistId,
         'name': name,
         'price': price,
         'link': link,
@@ -112,7 +104,7 @@ class WishlistService {
       rethrow;
     }
   }
-  
+
   Future<WishlistItem> updateItem({
     required int itemId,
     required int wishlistId,
@@ -131,14 +123,23 @@ class WishlistService {
       if (description != null) data['description'] = description;
       if (category != null) data['category'] = category;
       if (priority != null) data['priority'] = priority.value;
-      
+
       final response = await _apiService.put('items/$itemId', data);
       return WishlistItem.fromJson(response);
     } catch (e) {
       rethrow;
     }
   }
-  
+
+  //получить один конкретный товар
+  Future<WishlistItem> getItem(int itemId) async {
+    try {
+      final response = await _apiService.get('items/$itemId');
+      return WishlistItem.fromJson(response as Map<String, dynamic>);
+    } catch (e) {
+      rethrow;
+    }
+  }
   Future<void> deleteItem(int itemId, int wishlistId) async {
     try {
       await _apiService.delete('items/$itemId');
@@ -146,9 +147,7 @@ class WishlistService {
       rethrow;
     }
   }
-  
-  // ========== RESERVATIONS ==========
-  
+
   Future<void> reserveItem(int itemId, int wishlistId) async {
     try {
       await _apiService.post('items/$itemId/reserve', {});
@@ -156,7 +155,7 @@ class WishlistService {
       rethrow;
     }
   }
-  
+
   Future<void> unreserveItem(int itemId, int wishlistId) async {
     try {
       await _apiService.post('items/$itemId/unreserve', {});

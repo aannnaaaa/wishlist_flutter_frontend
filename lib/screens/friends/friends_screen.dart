@@ -3,7 +3,6 @@ import '../../config/theme.dart';
 import '../../models/friendship.dart';
 import '../../services/friendship_service.dart';
 
-// Экран друзей
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
 
@@ -13,7 +12,7 @@ class FriendsScreen extends StatefulWidget {
 
 class _FriendsScreenState extends State<FriendsScreen> {
   final _friendshipService = FriendshipService();
-  
+
   List<Friendship> _friends = [];
   List<Friendship> _pendingRequests = [];
   bool _isLoading = true;
@@ -25,58 +24,48 @@ class _FriendsScreenState extends State<FriendsScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() {
-      _isLoading = true;
-    });
+    setState(() => _isLoading = true);
 
     try {
       final friends = await _friendshipService.getFriends();
       final pending = await _friendshipService.getPendingRequests();
-      
+
       setState(() {
-        _friends = friends;
+        _friends = friends.where((f) => f.status == FriendshipStatus.accepted).toList();
         _pendingRequests = pending;
         _isLoading = false;
       });
     } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ошибка загрузки: $e')),
+          SnackBar(content: Text('Ошибка загрузки друзей: $e')),
         );
       }
     }
   }
 
-  Future<void> _acceptFriend(int friendshipId) async {
+  Future<void> _acceptRequest(Friendship request) async {
     try {
-      await _friendshipService.acceptFriend(friendshipId);
+      await _friendshipService.acceptFriend(request.id);
       _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Заявка принята'),
-            backgroundColor: AppColors.success,
-          ),
+          const SnackBar(content: Text('Заявка принята!')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Ошибка: $e'),
-            backgroundColor: AppColors.error,
-          ),
+          SnackBar(content: Text('Ошибка: $e')),
         );
       }
     }
   }
 
-  Future<void> _rejectFriend(int friendshipId) async {
+  Future<void> _rejectRequest(Friendship request) async {
     try {
-      await _friendshipService.rejectFriend(friendshipId);
+      await _friendshipService.rejectFriend(request.id);
       _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -86,351 +75,157 @@ class _FriendsScreenState extends State<FriendsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Ошибка: $e'),
-            backgroundColor: AppColors.error,
-          ),
+          SnackBar(content: Text('Ошибка: $e')),
         );
+      }
+    }
+  }
+
+  Future<void> _removeFriend(Friendship friend) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Удалить друга?'),
+        content: Text('Вы уверены, что хотите удалить ${friend.displayName} из друзей?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        await _friendshipService.removeFriend(friend.id);
+        _loadData();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Друг удален')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Ошибка: $e')),
+          );
+        }
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Друзья'),
-        automaticallyImplyLeading: false, // Убираем кнопку назад
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.person_add),
-            onPressed: () async {
-              final result = await Navigator.pushNamed(context, '/search-users');
-              if (result == true) {
-                _loadData();
-              }
-            },
-            tooltip: 'Найти друзей',
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: _buildContent(),
-            ),
-    );
-  }
-
-  Widget _buildContent() {
-    if (_friends.isEmpty && _pendingRequests.isEmpty) {
-      return _buildEmptyState();
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        // Заявки в друзья
-        if (_pendingRequests.isNotEmpty) ...[
-          Row(
-            children: [
-              Text(
-                'Заявки',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.error,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${_pendingRequests.length}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          
-          ..._pendingRequests.map((friendship) => _FriendRequestCard(
-            friendship: friendship,
-            onAccept: () => _acceptFriend(friendship.id),
-            onReject: () => _rejectFriend(friendship.id),
-          )),
-          
-          const SizedBox(height: 24),
-        ],
-        
-        // Список друзей
-        Text(
-          'Мои друзья (${_friends.length})',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        
-        if (_friends.isEmpty)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.people_outline,
-                    size: 60,
-                    color: AppColors.textHint,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'У вас пока нет друзей',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          )
-        else
-          ..._friends.map((friendship) => _FriendCard(
-            friendship: friendship,
-            onTap: () {
-              // Переход к профилю друга
-              Navigator.pushNamed(
-                context,
-                '/friend-profile',
-                arguments: friendship.friendId,
-              );
-            },
-          )),
-      ],
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.people_outline,
-            size: 100,
-            color: AppColors.textHint,
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'У вас пока нет друзей',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Найдите друзей и начните делиться вишлистами',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: () async {
-              final result = await Navigator.pushNamed(context, '/search-users');
-              if (result == true) {
-                _loadData();
-              }
-            },
-            icon: const Icon(Icons.person_add),
-            label: const Text('Найти друзей'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// Карточка заявки в друзья
-class _FriendRequestCard extends StatelessWidget {
-  final Friendship friendship;
-  final VoidCallback onAccept;
-  final VoidCallback onReject;
-
-  const _FriendRequestCard({
-    required this.friendship,
-    required this.onAccept,
-    required this.onReject,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Аватар
-            CircleAvatar(
-              radius: 24,
-              backgroundColor: AppColors.primary.withOpacity(0.1),
-              backgroundImage: friendship.friendAvatar != null
-                  ? NetworkImage(friendship.friendAvatar!)
-                  : null,
-              child: friendship.friendAvatar == null
-                  ? Text(
-                      (friendship.friendName ?? 'U')[0].toUpperCase(),
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 12),
-            
-            // Информация
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    friendship.friendName ?? 'Пользователь',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Хочет добавить вас в друзья',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  if (friendship.friendEmail != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      friendship.friendEmail!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ],
+            // Заявки в друзья
+            if (_pendingRequests.isNotEmpty) ...[
+              const Text(
+                'Заявки в друзья',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
-            ),
-            
-            // Кнопки действий
-            IconButton(
-              icon: const Icon(Icons.check_circle, color: AppColors.success),
-              onPressed: onAccept,
-              tooltip: 'Принять',
-            ),
-            IconButton(
-              icon: const Icon(Icons.cancel, color: AppColors.error),
-              onPressed: onReject,
-              tooltip: 'Отклонить',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// Карточка друга
-class _FriendCard extends StatelessWidget {
-  final Friendship friendship;
-  final VoidCallback onTap;
-
-  const _FriendCard({
-    required this.friendship,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              // Аватар
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: AppColors.primary.withOpacity(0.1),
-                backgroundImage: friendship.friendAvatar != null
-                    ? NetworkImage(friendship.friendAvatar!)
-                    : null,
-                child: friendship.friendAvatar == null
-                    ? Text(
-                        (friendship.friendName ?? 'U')[0].toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 20,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 16),
-              
-              // Информация
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      friendship.friendName ?? 'Пользователь',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    if (friendship.friendEmail != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        friendship.friendEmail!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+              const SizedBox(height: 12),
+              ..._pendingRequests.map((request) => Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundImage: request.friendAvatar != null
+                        ? NetworkImage(request.friendAvatar!)
+                        : null,
+                    child: request.friendAvatar == null
+                        ? Text(request.friendName?[0] ?? '?')
+                        : null,
+                  ),
+                  title: Text(request.friendName ?? 'Пользователь'),
+                  subtitle: request.friendEmail != null
+                      ? Text(request.friendEmail!)
+                      : null,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.check, color: Colors.green),
+                        onPressed: () => _acceptRequest(request),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, color: Colors.red),
+                        onPressed: () => _rejectRequest(request),
                       ),
                     ],
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.card_giftcard,
-                          size: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Посмотреть вишлисты',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              
-              // Стрелка
-              Icon(
-                Icons.arrow_forward_ios,
-                size: 16,
-                color: AppColors.textSecondary,
-              ),
+              )),
+              const SizedBox(height: 24),
             ],
-          ),
+
+            // список друзей
+            const Text(
+              'Мои друзья',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+
+            if (_friends.isEmpty && _pendingRequests.isEmpty)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Text(
+                    'У вас пока нет друзей. Найдите кого-нибудь!',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              )
+            else
+              ..._friends.map((friend) => Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundImage: friend.friendAvatar != null
+                        ? NetworkImage(friend.friendAvatar!)
+                        : null,
+                    child: friend.friendAvatar == null
+                        ? Text(friend.friendName?[0] ?? '?')
+                        : null,
+                  ),
+                  title: Text(friend.friendName ?? 'Друг'),
+                  subtitle: friend.friendEmail != null
+                      ? Text(friend.friendEmail!)
+                      : null,
+                  trailing: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _removeFriend(friend),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4.0),
+                      child: Icon(
+                        Icons.delete_outline,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+
+                  onTap: () {
+                    Navigator.pushNamed(
+                      context,
+                      '/friend-profile',
+                      arguments: friend.friendId,
+                    );
+                  },
+                ),
+              )),
+          ],
         ),
       ),
     );

@@ -17,7 +17,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       
-      // Начинаем с экрана загрузки, который проверит авторизацию
+      // начинаем с экрана загрузки который проверит авторизацию
       home: const SplashScreen(),
       
       onGenerateRoute: AppRoutes.generateRoute,
@@ -25,7 +25,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
-// Экран загрузки с проверкой авторизации
+// экранозагрузки с проверкой авторизации
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -43,37 +43,37 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _checkAuth() async {
-    // Небольшая задержка для красоты
+    // небольшая задержка
     await Future.delayed(const Duration(milliseconds: 1500));
 
     if (!mounted) return;
 
     try {
-      // Проверяем, авторизован ли пользователь
+      // проверка авторизации
       final isAuthenticated = await _authService.isAuthenticated();
 
       if (isAuthenticated) {
-        // Пробуем получить данные пользователя
+        // пробуем получить данные пользователя
         try {
           await _authService.getCurrentUser();
-          // Если успешно - переходим на главный экран
+          // если да переход на главный экран
           if (mounted) {
             Navigator.pushReplacementNamed(context, '/home');
           }
         } catch (e) {
-          // Токен невалидный - на экран входа
+          // токен если не прошел то экран входа
           if (mounted) {
             Navigator.pushReplacementNamed(context, '/welcome');
           }
         }
       } else {
-        // Не авторизован - на экран приветствия
+        // не авторизован- на экран приветствия
         if (mounted) {
           Navigator.pushReplacementNamed(context, '/welcome');
         }
       }
     } catch (e) {
-      // При ошибке - на экран приветствия
+      // при ошибке тоже приветствие
       if (mounted) {
         Navigator.pushReplacementNamed(context, '/welcome');
       }
@@ -88,7 +88,7 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Иконка приложения
+            // иконка
             Container(
               width: 120,
               height: 120,
@@ -105,7 +105,7 @@ class _SplashScreenState extends State<SplashScreen> {
             
             const SizedBox(height: 24),
             
-            // Название
+            // название
             const Text(
               'Wishlist App',
               style: TextStyle(
@@ -117,7 +117,7 @@ class _SplashScreenState extends State<SplashScreen> {
             
             const SizedBox(height: 48),
             
-            // Индикатор загрузки
+            // загрузка индикатор
             const CircularProgressIndicator(
               valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
             ),

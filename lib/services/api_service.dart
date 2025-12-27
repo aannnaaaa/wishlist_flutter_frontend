@@ -2,52 +2,47 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Базовый сервис для работы с API
+// базовый сервис для api
 class ApiService {
-  // ВАЖНО: Замени на адрес своего Laravel API
-  // Для локального тестирования:
-  // - Android эмулятор: 'http://10.0.2.2:8000/api'
-  // - iOS симулятор: 'http://localhost:8000/api'
-  // - Реальное устройство: 'http://192.168.X.X:8000/api' (IP твоего компьютера)
-  // - Flutter Web: 'http://localhost:8000/api'
   static const String baseUrl = 'http://10.0.2.2:8000/api';
   
-  // Получаем токен авторизации из локального хранилища
+  // получаем токен
   Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('auth_token');
   }
   
-  // Сохраняем токен
+  // сохраняем токен
   Future<void> _saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_token', token);
   }
   
-  // Удаляем токен (при выходе)
+  // удаляем токен (при выходе)
   Future<void> _removeToken() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
   }
   
-  // Получаем headers для запросов
+  // получаем заголовк для запросов
   Future<Map<String, String>> _getHeaders({bool needsAuth = true}) async {
     final headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
     };
-    
+
     if (needsAuth) {
       final token = await _getToken();
       if (token != null) {
         headers['Authorization'] = 'Bearer $token';
       }
     }
-    
+
     return headers;
   }
-  
-  // GET запрос
+
+
+  // гет запрос
   Future<Map<String, dynamic>> get(String endpoint, {bool needsAuth = true}) async {
     try {
       final url = Uri.parse('$baseUrl/$endpoint');
@@ -63,7 +58,7 @@ class ApiService {
     }
   }
   
-  // POST запрос
+  // пост запрос
   Future<Map<String, dynamic>> post(
     String endpoint, 
     Map<String, dynamic> data, 
@@ -87,33 +82,33 @@ class ApiService {
       throw ApiException('Ошибка сети: $e');
     }
   }
-  
+
   // PUT запрос (для обновления данных)
   Future<Map<String, dynamic>> put(
-    String endpoint, 
+    String endpoint,
     Map<String, dynamic> data,
     {bool needsAuth = true}
   ) async {
     try {
       final url = Uri.parse('$baseUrl/$endpoint');
       final headers = await _getHeaders(needsAuth: needsAuth);
-      
+
       print('PUT: $url');
       print('Data: $data');
-      
+
       final response = await http.put(
-        url, 
+        url,
         headers: headers,
         body: jsonEncode(data),
       );
-      
+
       return _handleResponse(response);
     } catch (e) {
       throw ApiException('Ошибка сети: $e');
     }
   }
-  
-  // DELETE запрос
+
+  // delete запрос
   Future<Map<String, dynamic>> delete(String endpoint, {bool needsAuth = true}) async {
     try {
       final url = Uri.parse('$baseUrl/$endpoint');
@@ -125,16 +120,16 @@ class ApiService {
       
       return _handleResponse(response);
     } catch (e) {
-      throw ApiException('Ошибка сети: $e');
+      throw ApiException('Ошибка: $e');
     }
   }
-  
-  // ✅ ИСПРАВЛЕН - правильная обработка ответа от сервера
+
+  // обработка ответа от сервера
   Map<String, dynamic> _handleResponse(http.Response response) {
     print('Response status: ${response.statusCode}');
     print('Response body: ${response.body}');
     
-    // Если ответ пустой
+    // если пустой ответ
     if (response.body.isEmpty) {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return {'success': true};
@@ -142,48 +137,46 @@ class ApiService {
       throw ApiException('Пустой ответ от сервера');
     }
     
-    // Декодируем ответ
+    // декодируем ответ
     final decoded = jsonDecode(response.body);
     
-    // Если ответ успешный (200-299)
+    // если ответ успешный
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      // ✅ НОВОЕ - если пришел массив (Laravel вернул коллекцию напрямую)
-      // оборачиваем его в объект для единообразной обработки
+      //  если пришел массив то оборачиваем его в объект
       if (decoded is List) {
         return {'data': decoded};
       }
       return decoded as Map<String, dynamic>;
     }
-    
-    // ✅ УЛУЧШЕНА обработка ошибок
-    // Если ошибка валидации (422)
+
+    // Если ошибка валидации
     if (response.statusCode == 422 && decoded is Map) {
       final data = decoded as Map<String, dynamic>;
       final errors = data['errors'] as Map<String, dynamic>?;
       if (errors != null && errors.isNotEmpty) {
-        // Берем первую ошибку
+        // берем первую ошибку
         final firstError = errors.values.first;
         final errorMessage = firstError is List ? firstError.first : firstError;
         throw ApiException(errorMessage.toString());
       }
     }
     
-    // Если неавторизован (401)
+    // если неавторизован
     if (response.statusCode == 401) {
       throw ApiException('Необходима авторизация');
     }
     
-    // Если нет прав (403)
+    // если нет прав
     if (response.statusCode == 403) {
       throw ApiException('Доступ запрещен');
     }
     
-    // Если не найдено (404)
+    // если не найдено
     if (response.statusCode == 404) {
       throw ApiException('Ресурс не найден');
     }
     
-    // Остальные ошибки
+    // остальные ошибки
     final message = decoded is Map 
         ? (decoded['message'] ?? 'Произошла ошибка')
         : 'Произошла ошибка';
@@ -191,7 +184,7 @@ class ApiService {
   }
 }
 
-// Класс для исключений API
+// класс для исключений
 class ApiException implements Exception {
   final String message;
   ApiException(this.message);

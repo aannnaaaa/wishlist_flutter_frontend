@@ -4,7 +4,7 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/custom_textfield.dart';
 import '../../config/theme.dart';
 
-// Экран входа
+// экран входа
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 

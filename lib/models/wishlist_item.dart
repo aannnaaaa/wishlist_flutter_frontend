@@ -11,8 +11,7 @@ class WishlistItem {
   final ItemPriority priority;
   final DateTime createdAt;
   final DateTime updatedAt;
-  
-  // Дополнительные поля (если нужно показать кто забронировал)
+
   final bool? isReserved;
   final int? reservedByUserId;
 
@@ -101,7 +100,6 @@ class WishlistItem {
   }
 }
 
-// Enum для приоритета товара
 enum ItemPriority {
   low('low'),
   medium('medium'),

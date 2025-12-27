@@ -1,12 +1,15 @@
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
 import '../models/user.dart';
 
-// Сервис для авторизации
+// сервис для авторизации
 class AuthService {
   final ApiService _apiService = ApiService();
   
-  // Регистрация нового пользователя
+  // регистрация нового пользователя
   Future<Map<String, dynamic>> register({
     required String name,
     required String email,
@@ -15,17 +18,17 @@ class AuthService {
   }) async {
     try {
       final response = await _apiService.post(
-        'register', // endpoint в Laravel: /api/register
+        'register',
         {
           'name': name,
           'email': email,
           'password': password,
           'password_confirmation': passwordConfirmation,
         },
-        needsAuth: false, // Регистрация без токена
+        needsAuth: false, // регистрация без токена
       );
       
-      // Сохраняем токен если он пришел
+      // сохраняем токен если он пришел
       if (response['token'] != null) {
         await _saveToken(response['token']);
       }
@@ -36,22 +39,21 @@ class AuthService {
     }
   }
   
-  // Вход
+  // вход
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
   }) async {
     try {
       final response = await _apiService.post(
-        'login', // endpoint: /api/login
+        'login', //api/login
         {
           'email': email,
           'password': password,
         },
         needsAuth: false,
       );
-      
-      // Сохраняем токен
+
       if (response['token'] != null) {
         await _saveToken(response['token']);
       }
@@ -62,30 +64,32 @@ class AuthService {
     }
   }
   
-  // Выход
+  // выход
   Future<void> logout() async {
     try {
       await _apiService.post('logout', {});
       await _removeToken();
     } catch (e) {
-      // Даже если запрос упал, удаляем токен локально
+      // даже если запрос упал, удаляем токен локально
       await _removeToken();
       rethrow;
     }
   }
   
-  // Получить текущего пользователя
+  // получить текущего пользователя
   Future<User> getCurrentUser() async {
     try {
-      final response = await _apiService.get('user'); // endpoint: /api/user
-      return User.fromJson(response['user'] ?? response);
+      final response = await _apiService.get('user');
+      final userJson = response['user'] ?? response;
+      return User.fromJson(userJson);
+
     } catch (e) {
       rethrow;
     }
   }
   
-  // Обновить профиль
-  Future<User> updateProfile({
+  // обновить профиль
+  Future<void> updateProfile({
     String? name,
     String? email,
     int? age,
@@ -93,46 +97,78 @@ class AuthService {
     String? clothingSize,
     int? shoeSize,
     String? bio,
-    String? avatar,
+    File? avatarFile,
   }) async {
-    try {
-      final data = <String, dynamic>{};
-      
-      if (name != null) data['name'] = name;
-      if (email != null) data['email'] = email;
-      if (age != null) data['age'] = age;
-      if (height != null) data['height'] = height;
-      if (clothingSize != null) data['clothing_size'] = clothingSize;
-      if (shoeSize != null) data['shoe_size'] = shoeSize;
-      if (bio != null) data['bio'] = bio;
-      if (avatar != null) data['avatar'] = avatar;
-      
-      final response = await _apiService.put('user/profile', data);
-      return User.fromJson(response['user'] ?? response);
-    } catch (e) {
-      rethrow;
+    final token = await _getToken();
+    var uri = Uri.parse('${ApiService.baseUrl}/user/profile');
+
+    print('--- Update Profile Request ---');
+    print('URL: $uri');
+    print('Token: $token');
+
+    var request = http.MultipartRequest('POST', uri);
+
+    // добавляем поля
+    if (name != null) request.fields['name'] = name;
+    if (email != null) request.fields['email'] = email;
+    if (age != null) request.fields['age'] = age.toString();
+    if (height != null) request.fields['height'] = height.toString();
+    if (clothingSize != null) request.fields['clothing_size'] = clothingSize;
+    if (shoeSize != null) request.fields['shoe_size'] = shoeSize.toString();
+    if (bio != null) request.fields['bio'] = bio;
+
+    print('Fields: ${request.fields}');
+
+    // добавляем файл аватара
+    if (avatarFile != null) {
+      request.files.add(await http.MultipartFile.fromPath('avatar', avatarFile.path));
+      print('Avatar file path: ${avatarFile.path}');
+    }
+
+    // заголовки
+    if (token != null) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    request.headers['Accept'] = 'application/json'; // чтобы Laravel возвращал JSON
+
+    print('Headers: ${request.headers}');
+
+    // отправка запроса
+    var streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    print('--- Update Profile Response ---');
+    print('Status code: ${response.statusCode}');
+    print('Body: ${response.body}');
+
+    if (response.statusCode != 200) {
+      throw Exception('Ошибка обновления профиля: ${response.statusCode} ${response.body}');
     }
   }
-  
-  // Проверка авторизован ли пользователь
+
+
+
+
+
+  // проверка авторизован ли пользователь
   Future<bool> isAuthenticated() async {
     final token = await _getToken();
     return token != null && token.isNotEmpty;
   }
   
-  // Сохранение токена
+  // сохранение токена
   Future<void> _saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_token', token);
   }
   
-  // Получение токена
+  // получение токена
   Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('auth_token');
   }
   
-  // Удаление токена
+  // удаление токена
   Future<void> _removeToken() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');

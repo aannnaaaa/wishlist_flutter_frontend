@@ -17,7 +17,7 @@ class WelcomeScreen extends StatelessWidget {
             children: [
               const Spacer(),
               
-              // Иконка приложения
+              // иконка приложения
               Container(
                 width: 120,
                 height: 120,
@@ -45,7 +45,7 @@ class WelcomeScreen extends StatelessWidget {
               
               const SizedBox(height: 16),
               
-              // Описание
+              // описание
               Text(
                 'Создавайте вишлисты, делитесь желаниями\nс друзьями и дарите радость!',
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -56,7 +56,7 @@ class WelcomeScreen extends StatelessWidget {
               
               const Spacer(),
               
-              // Кнопки
+              // кнопки
               CustomButton(
                 text: 'Войти',
                 onPressed: () {

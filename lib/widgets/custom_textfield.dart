@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// Кастомное текстовое поле
+
 class CustomTextField extends StatefulWidget {
   final String label;
   final String? hint;
@@ -37,14 +37,14 @@ class _CustomTextFieldState extends State<CustomTextField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Лейбл над полем
+
         Text(
           widget.label,
           style: Theme.of(context).textTheme.labelLarge,
         ),
         const SizedBox(height: 8),
         
-        // Само поле
+
         TextFormField(
           controller: widget.controller,
           obscureText: widget.isPassword && _obscureText,

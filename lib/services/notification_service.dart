@@ -1,27 +1,28 @@
 import 'api_service.dart';
+import '../models/app_notification.dart';
 
 class NotificationService {
   final ApiService _apiService = ApiService();
 
-  // Получить список уведомлений
-  Future<List<Map<String, dynamic>>> getNotifications() async {
+  Future<List<AppNotification>> getNotifications() async {
     try {
       final response = await _apiService.get('notifications');
-      
-      // Обрабатываем ответ - может быть массив напрямую или в data
-      final dynamic data = response['data'] ?? response;
-      
-      if (data is List) {
-        return data.map((item) => item as Map<String, dynamic>).toList();
-      }
-      
-      return [];
+      final List<dynamic> data = response['data'] ?? [];
+      return data.map((json) => AppNotification.fromJson(json)).toList();
     } catch (e) {
       rethrow;
     }
   }
 
-  // Отметить уведомление как прочитанное
+  Future<int> getUnreadCount() async {
+    try {
+      final notifications = await getNotifications();
+      return notifications.where((n) => !n.isRead).length;
+    } catch (e) {
+      return 0;
+    }
+  }
+
   Future<void> markAsRead(int notificationId) async {
     try {
       await _apiService.put('notifications/$notificationId', {'is_read': true});
@@ -30,7 +31,6 @@ class NotificationService {
     }
   }
 
-  // Отметить все уведомления как прочитанные
   Future<void> markAllAsRead() async {
     try {
       await _apiService.post('notifications/mark-all-read', {});
@@ -39,7 +39,6 @@ class NotificationService {
     }
   }
 
-  // Удалить уведомление
   Future<void> deleteNotification(int notificationId) async {
     try {
       await _apiService.delete('notifications/$notificationId');
